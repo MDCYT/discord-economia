@@ -1,6 +1,6 @@
 {
   "name": "discord-economia",
-  "version": "1.0.0-alpha.0",
+  "version": "1.0.0",
   "description": "Un modulo que simplifica la parte de economia en bots de Discord y otros tipos de bots.",
   "main": "src/index.js",
   "scripts": {
@@ -24,7 +24,8 @@
   },
   "homepage": "https://github.com/MDCYT/discord-economia#readme",
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "dependencies": {
     "megadbx": "^2.0.1"
