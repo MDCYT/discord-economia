@@ -1,0 +1,44 @@
+{
+  "1212": {
+    "language": "en-US",
+    "date": "dd/mm/yyyy",
+    "time": "HH:mm:ss",
+    "currency": "$",
+    "country": "US",
+    "users": {
+      "user-123456789": {
+        "balance": 100,
+        "bank": 100,
+        "daily": {
+          "last": 0,
+          "cooldown": 0
+        },
+        "weekly": {
+          "last": 0,
+          "cooldown": 0
+        },
+        "monthly": {
+          "last": 0,
+          "cooldown": 0
+        },
+        "yearly": {
+          "last": 0,
+          "cooldown": 0
+        },
+        "inventory": {
+          "items": {},
+          "max": {
+            "items": 0,
+            "slots": 0
+          }
+        },
+        "settings": {
+          "avatar": false,
+          "tag": false,
+          "level": false,
+          "xp": false
+        }
+      }
+    }
+  }
+}
