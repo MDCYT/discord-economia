@@ -134,6 +134,58 @@ test("getTopUsersGuild retorna ranking por balance", async () => {
   assert.equal(top[1].amount, 15);
 });
 
+test("getEconomySummaryGuild resume balances y riqueza del servidor", async () => {
+  await economy.createGuild("guild-summary");
+  await economy.createUserGuild("summary-user-1", "guild-summary", { balance: 12, bank: 30 });
+  await economy.createUserGuild("summary-user-2", "guild-summary", { balance: 8, bank: 2 });
+  const db = require("../src/db");
+  await db.set("guild-summary.users.user-legacy", { balance: "5", bank: "invalid" });
+
+  const summary = await economy.getEconomySummaryGuild("guild-summary");
+
+  assert.deepEqual(summary, {
+    guildID: "guild-summary",
+    userCount: 3,
+    totalBalance: 25,
+    totalBank: 32,
+    totalWealth: 57,
+  });
+});
+
+test("getEconomySummaryGuild returns zero totals for empty guilds", async () => {
+  await economy.createGuild("guild-summary-empty");
+
+  const summary = await economy.getEconomySummaryGuild("guild-summary-empty");
+
+  assert.deepEqual(summary, {
+    guildID: "guild-summary-empty",
+    userCount: 0,
+    totalBalance: 0,
+    totalBank: 0,
+    totalWealth: 0,
+  });
+
+  await assert.rejects(
+    () => economy.getEconomySummaryGuild("missing-summary-guild"),
+    /Guild missing-summary-guild does not exist/
+  );
+});
+
+test("getEconomySummaryGuild rejects totals outside the finite number range", async () => {
+  await economy.createGuild("guild-summary-overflow");
+  await economy.createUserGuild("summary-overflow-1", "guild-summary-overflow", {
+    balance: Number.MAX_VALUE,
+  });
+  await economy.createUserGuild("summary-overflow-2", "guild-summary-overflow", {
+    balance: Number.MAX_VALUE,
+  });
+
+  await assert.rejects(
+    () => economy.getEconomySummaryGuild("guild-summary-overflow"),
+    /exceeds the supported number range/
+  );
+});
+
 test("rechaza identificadores vacios y montos no finitos", async () => {
   await assert.rejects(
     () => economy.createGuild("   "),
