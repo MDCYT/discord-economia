@@ -253,3 +253,12 @@ test("migrateLegacyJson rechaza datos legacy invalidos", async () => {
     /Legacy guild guild must be a JSON object/
   );
 });
+
+test("configureDatabase debe ocurrir antes de usar la API de economia", async () => {
+  const adapter = { has() {}, get() {}, set() {} };
+
+  await assert.rejects(
+    () => economy.configureDatabase(adapter),
+    /Configure the database adapter before using economy functions/
+  );
+});

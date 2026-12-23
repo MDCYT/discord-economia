@@ -1,10 +1,10 @@
 {
   "name": "discord-economia",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Un modulo que simplifica la parte de economia en bots de Discord y otros tipos de bots.",
   "main": "src/index.js",
   "scripts": {
-    "test": "node --test --test-force-exit test/economy.test.js",
+    "test": "node --test --test-force-exit test/economy.test.js test/database-adapters.test.js",
     "prepublishOnly": "npm test",
     "start": "node src/index.js"
   },
