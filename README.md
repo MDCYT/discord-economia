@@ -3,7 +3,7 @@
 
 Un modulo que simplifica la parte de economia en bots de Discord y otros tipos de bots.
 
-## Novedades 1.0.0
+## Novedades 1.1.0
 
 - Migracion de persistencia desde `megadb` a `megadbx`.
 - Correccion de validaciones para valores falsy (`0`, `false`) en operaciones clave.
@@ -17,6 +17,9 @@ Un modulo que simplifica la parte de economia en bots de Discord y otros tipos d
 - Nuevas funciones extras:
   - `transferMoneyUserGuild(fromUserID, toUserID, guildID, amount, type?)`
   - `getTopUsersGuild(guildID, limit?, type?)`
+- Resumen contable por servidor:
+  - `getEconomySummaryGuild(guildID)` calcula usuarios, dinero en cartera, dinero en banco y riqueza total sin modificar datos.
+- Conserva la API CommonJS y las funciones existentes.
 
 Para usar:
 
@@ -110,6 +113,20 @@ createGuild("121212", "1836213912", {
 }
 */
 ```
+
+### Para consultar el resumen de la economia de un servidor
+
+```javascript
+const { getEconomySummaryGuild } = require("discord-economia");
+
+(async () => {
+    const summary = await getEconomySummaryGuild("1836213912")
+    console.log(summary)
+})()
+```
+
+La funcion devuelve `guildID`, `userCount`, `totalBalance`, `totalBank` y `totalWealth`. Los datos existentes en formato numerico o numerico como texto se contabilizan, y los importes invalidos se consideran cero para que registros legacy defectuosos no interrumpan la consulta.
+
 ## Authors
 
 - [@MDCDEV](https://github.com/MDCYT)
