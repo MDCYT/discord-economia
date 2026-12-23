@@ -17,6 +17,14 @@ async function migrateLegacyJson(filePath) {
   let migratedGuilds = 0;
 
   for (const [guildID, guildData] of Object.entries(payload)) {
+    if (typeof guildID !== "string" || guildID.trim() === "") {
+      throw new Error("[Economy] Legacy guild ID must be a non-empty string");
+    }
+
+    if (!guildData || typeof guildData !== "object" || Array.isArray(guildData)) {
+      throw new Error(`[Economy] Legacy guild ${guildID} must be a JSON object`);
+    }
+
     await db.set(guildID, guildData);
     migratedGuilds += 1;
   }

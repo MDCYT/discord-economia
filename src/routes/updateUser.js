@@ -15,6 +15,18 @@ async function updateUser(userID, guildID, config = {}) {
   await ensureGuildExists(db, guildID);
   await ensureUserExists(db, guildID, userID);
 
+  for (const field of ["balance", "bank"]) {
+    if (config[field] !== undefined) {
+      if (typeof config[field] !== "number" || !Number.isFinite(config[field])) {
+        throw new Error(`[Economy] ${field[0].toUpperCase()}${field.slice(1)} must be a number`);
+      }
+
+      if (config[field] < 0) {
+        throw new Error("[Economy] Balance cannot be negative");
+      }
+    }
+  }
+
   const path = userPath(guildID, userID);
   const userData = await db.get(path);
   const newConfig = mergeUserData(userData, config);
