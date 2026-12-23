@@ -30,9 +30,7 @@ let hasStartedOperations = false;
 let hasBeenConfigured = false;
 let databaseClosed = false;
 
-async function configureDatabase(adapter) {
-  assertDatabaseAdapter(adapter);
-
+async function configureDatabase(adapter, options = {}) {
   if (databaseClosed) {
     throw new Error("[Economy] Cannot configure a database after it has been closed");
   }
@@ -45,9 +43,40 @@ async function configureDatabase(adapter) {
     throw new Error("[Economy] Configure the database adapter before using economy functions");
   }
 
-  await defaultDatabase.close();
-  activeDatabase = adapter;
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    throw new Error("[Economy] Database options must be an object");
+  }
+
+  const useCurrentDatabase = adapter === undefined;
+  if (useCurrentDatabase && typeof options.cacheFactory !== "function") {
+    throw new Error("[Economy] Provide a database adapter or a cacheFactory");
+  }
+
+  let nextDatabase = useCurrentDatabase ? activeDatabase : adapter;
+  if (!useCurrentDatabase) {
+    assertDatabaseAdapter(nextDatabase);
+  }
+
+  if (options.cacheFactory !== undefined) {
+    if (typeof options.cacheFactory !== "function") {
+      throw new Error("[Economy] Database cacheFactory must be a function");
+    }
+
+    nextDatabase = options.cacheFactory(nextDatabase);
+  }
+
+  assertDatabaseAdapter(nextDatabase);
+
+  if (!useCurrentDatabase) {
+    await defaultDatabase.close();
+  }
+
+  activeDatabase = nextDatabase;
   hasBeenConfigured = true;
+}
+
+function configureDatabaseCache(cacheFactory) {
+  return configureDatabase(undefined, { cacheFactory });
 }
 
 function callDatabase(method, ...args) {
@@ -97,6 +126,7 @@ const db = {
     databaseClosed = true;
   },
   configureDatabase,
+  configureDatabaseCache,
 };
 
 module.exports = db;

@@ -1,7 +1,12 @@
 
 # Discord Economia
 
-Un modulo que simplifica la parte de economia en bots de Discord y otros tipos de bots.
+[![npm version](https://img.shields.io/npm/v/discord-economia)](https://www.npmjs.com/package/discord-economia)
+[![npm downloads](https://img.shields.io/npm/dm/discord-economia)](https://www.npmjs.com/package/discord-economia)
+[![CI](https://github.com/MDCYT/discord-economia/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MDCYT/discord-economia/actions/workflows/ci.yml)
+[![License](https://img.shields.io/npm/l/discord-economia)](https://www.npmjs.com/package/discord-economia)
+
+Modulo CommonJS para manejar balances, bancos, transferencias y cooldowns en bots de Discord u otras aplicaciones Node.js.
 
 ## Novedades 1.2.0
 
@@ -21,15 +26,32 @@ Un modulo que simplifica la parte de economia en bots de Discord y otros tipos d
   - `getEconomySummaryGuild(guildID)` calcula usuarios, dinero en cartera, dinero en banco y riqueza total sin modificar datos.
 - Conserva la API CommonJS y las funciones existentes.
 - Adaptadores de base de datos configurables sin cambiar las funciones de economia.
-- Cache Redis opcional con expiracion e invalidacion por servidor.
-
-Para usar:
-
+- Adaptadores para MongoDB y Supabase; SQLite, PostgreSQL, MariaDB y otros motores pueden conectarse con el contrato personalizado.
+- Cache en memoria o Redis con expiracion e invalidacion por servidor.
 
 ## Uso
 
+Instala el paquete:
+
+```bash
+npm install discord-economia
+```
+
+Ejemplo minimo:
+
 ```javascript
-const Database = require("discord-economia")
+const economy = require("discord-economia");
+
+(async () => {
+    await economy.createGuild("1836213912", { currency: "S/" });
+    await economy.createUserGuild("123456789", "1836213912", {
+        balance: 100,
+        bank: 50
+    });
+
+    const user = await economy.obtainDataUser("123456789", "1836213912");
+    console.log(user.balance);
+})();
 ```
 
 
@@ -76,12 +98,12 @@ createGuild("1836213912", {
 ### Para crear una nueva base de datos de usuario del servidor
 ```javascript
 const { createUserGuild } = require("discord-economia")
-createGuild("UserID", "GuildID", {config})
+createUserGuild("UserID", "GuildID", {config})
 ```
 Ejemplos:
 ```javascript
-const { createGuild } = require("discord-economia")
-createGuild("121212", "1836213912")
+const { createUserGuild } = require("discord-economia")
+createUserGuild("121212", "1836213912")
 
 /* OutPut example:
 {
@@ -96,8 +118,8 @@ createGuild("121212", "1836213912")
 }
 */
 
-const { createGuild } = require("discord-economia")
-createGuild("121212", "1836213912", {
+const { createUserGuild } = require("discord-economia")
+createUserGuild("121212", "1836213912", {
     balance: 12,
     bank: 12,
 })
@@ -135,6 +157,10 @@ MegaDBSafe sigue siendo el almacenamiento predeterminado si no configuras nada. 
 
 Configura el adaptador al iniciar el bot, antes de llamar cualquier funcion de economia. El paquete no instala drivers de SQL ni migra datos automaticamente; cada adaptador es responsable de conservar la semantica de paths y de decidir como guardar o migrar sus datos.
 
+MongoDB y Supabase tienen adaptadores incluidos que reciben sus clientes oficiales. Sus drivers no se instalan por defecto: agrega solo el cliente del proveedor que uses. Otros proveedores se conectan con el mismo contrato, sin obligar a todos los usuarios a instalar clientes de SQL.
+
+Instala el driver del proveedor que elegiste (por ejemplo, `mongodb` o `@supabase/supabase-js`). Ejecuta los ejemplos con `await` dentro de una funcion async de inicio del bot y configura el adaptador antes de usar cualquier funcion de economia.
+
 ```javascript
 const {
     configureDatabase,
@@ -151,6 +177,72 @@ const sqlAdapter = {
 await configureDatabase(sqlAdapter)
 // Al apagar el bot:
 await closeDatabase()
+```
+
+#### MongoDB
+
+Instala `mongodb` y pasa una coleccion al adaptador. Guarda un documento por servidor como `{ _id: guildID, data: guildData }`; cada servidor debe mantenerse por debajo del limite BSON de 16 MiB.
+
+```javascript
+const { MongoClient } = require("mongodb")
+const { configureDatabase, createMongoAdapter, closeDatabase } = require("discord-economia")
+
+const client = new MongoClient(process.env.MONGODB_URI)
+await client.connect()
+await configureDatabase(
+    createMongoAdapter(client.db("discord").collection("economy"))
+)
+
+// Al apagar el bot:
+await closeDatabase()
+await client.close()
+```
+
+#### Supabase
+
+Crea la tabla y la funcion RPC una vez desde el SQL Editor de Supabase:
+
+```sql
+create table public.discord_economy_guilds (
+  guild_id text primary key,
+  data jsonb not null default '{}'::jsonb
+);
+
+create or replace function public.discord_economy_set_path(
+  p_guild_id text,
+  p_path text[],
+  p_value jsonb
+)
+returns void
+language plpgsql
+security invoker
+as $$
+begin
+  if coalesce(array_length(p_path, 1), 0) = 0 then
+    insert into public.discord_economy_guilds (guild_id, data)
+    values (p_guild_id, p_value)
+    on conflict (guild_id) do update set data = excluded.data;
+  else
+    insert into public.discord_economy_guilds (guild_id, data)
+    values (p_guild_id, '{}'::jsonb)
+    on conflict (guild_id) do nothing;
+
+    update public.discord_economy_guilds
+    set data = jsonb_set(data, p_path, p_value, true)
+    where guild_id = p_guild_id;
+  end if;
+end;
+$$;
+```
+
+Instala `@supabase/supabase-js` y crea el cliente en el servidor. No expongas una service-role key en el cliente del bot:
+
+```javascript
+const { createClient } = require("@supabase/supabase-js")
+const { configureDatabase, createSupabaseAdapter } = require("discord-economia")
+
+const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
+await configureDatabase(createSupabaseAdapter(supabase))
 ```
 
 ### Cache Redis opcional
@@ -179,6 +271,38 @@ await redis.quit()
 ```
 
 Configura la cache para que todas las escrituras pasen por ella; cambios directos al SQL quedan visibles al expirar el TTL. `closeDatabase()` cierra el adaptador configurado, pero el cliente Redis pertenece a tu aplicacion y debe cerrarse por separado.
+
+Si quieres mantener MegaDBSafe como almacenamiento y agregarle Redis, configura la cache alrededor del adaptador predeterminado:
+
+```javascript
+await configureDatabaseCache((defaultAdapter) =>
+    createRedisCacheAdapter(defaultAdapter, redis, { ttlSeconds: 60 })
+)
+```
+
+### Cache en memoria (RAM)
+
+Para una cache local al proceso, usa `createMemoryCacheAdapter`. Es util cuando el bot corre en una sola instancia; limita entradas y expira datos por TTL. Cada escritura invalida la cache local completa para evitar lecturas obsoletas.
+
+```javascript
+const {
+    configureDatabaseCache,
+    createMemoryCacheAdapter
+} = require("discord-economia")
+
+await configureDatabaseCache((defaultAdapter) =>
+    createMemoryCacheAdapter(defaultAdapter, {
+        ttlMs: 10_000,
+        maxEntries: 5_000
+    })
+)
+```
+
+Redis comparte cache entre varias instancias; la cache RAM no. Para cachear un adaptador SQL o Mongo personalizado, envuelvelo directamente con `createMemoryCacheAdapter(adapter, options)` o `createRedisCacheAdapter(adapter, redisClient, options)` y pasa el resultado a `configureDatabase()`.
+
+### Cierre y manejo de errores
+
+Llama `closeDatabase()` al apagar la aplicacion para vaciar y cerrar el adaptador. Si Redis lo creaste en tu aplicacion, cierralo tambien (`await redis.quit()`). Los errores del driver y de Redis se propagan para que el bot pueda registrarlos y decidir como recuperarse.
 
 ## Authors
 

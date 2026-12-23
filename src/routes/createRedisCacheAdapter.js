@@ -9,6 +9,10 @@ function assertPath(path) {
 function createRedisCacheAdapter(adapter, redisClient, options = {}) {
   assertDatabaseAdapter(adapter);
 
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    throw new Error("[Economy] Redis cache options must be an object");
+  }
+
   if (
     !redisClient ||
     typeof redisClient.get !== "function" ||
@@ -85,8 +89,13 @@ function createRedisCacheAdapter(adapter, redisClient, options = {}) {
     },
     async set(path, value) {
       const root = getRoot(path);
-      await redisClient.incr(getVersionKey(root));
-      return adapter.set(path, value);
+      const versionKey = getVersionKey(root);
+      await redisClient.incr(versionKey);
+      try {
+        return await adapter.set(path, value);
+      } finally {
+        await redisClient.incr(versionKey);
+      }
     },
     flush() {
       if (typeof adapter.flush === "function") {
