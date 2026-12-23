@@ -8,6 +8,10 @@ function assertRequiredString(value, label) {
   if (typeof value !== "string") {
     throw new Error(`[Economy] ${label} must be a string`);
   }
+
+  if (value.trim() === "") {
+    throw new Error(`[Economy] ${label} is required`);
+  }
 }
 
 function assertAmount(amount) {
@@ -15,7 +19,7 @@ function assertAmount(amount) {
     throw new Error("[Economy] Amount is required");
   }
 
-  if (typeof amount !== "number" || Number.isNaN(amount)) {
+  if (typeof amount !== "number" || !Number.isFinite(amount)) {
     throw new Error("[Economy] Amount must be a number");
   }
 
@@ -31,7 +35,7 @@ function assertCooldownType(type) {
 }
 
 function assertCooldownMs(cooldownMs) {
-  if (typeof cooldownMs !== "number" || Number.isNaN(cooldownMs)) {
+  if (typeof cooldownMs !== "number" || !Number.isFinite(cooldownMs)) {
     throw new Error("[Economy] Cooldown must be a number");
   }
 
@@ -41,7 +45,7 @@ function assertCooldownMs(cooldownMs) {
 }
 
 function assertTimestamp(timestamp) {
-  if (typeof timestamp !== "number" || Number.isNaN(timestamp)) {
+  if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) {
     throw new Error("[Economy] Timestamp must be a number");
   }
 

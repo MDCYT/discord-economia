@@ -10,11 +10,11 @@ async function createGuild(guildID, config = {}) {
   }
 
   const newConfig = {
-    language: config.language || "en-US",
-    date: config.date || "dd/mm/yyyy",
-    time: config.time || "HH:mm:ss",
-    currency: config.currency || "$",
-    country: config.country || "US",
+    language: config.language ?? "en-US",
+    date: config.date ?? "dd/mm/yyyy",
+    time: config.time ?? "HH:mm:ss",
+    currency: config.currency ?? "$",
+    country: config.country ?? "US",
     users: {},
   };
 

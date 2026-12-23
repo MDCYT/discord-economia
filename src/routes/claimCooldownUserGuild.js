@@ -37,8 +37,8 @@ async function claimCooldownUserGuild(userID, guildID, cooldownType, now = Date.
     last: now,
     cooldown: state.cooldown,
     nextAvailableAt: now + state.cooldown,
-    remainingMs: state.cooldown,
-    isReady: false,
+    remainingMs: state.cooldown === 0 ? 0 : state.cooldown,
+    isReady: state.cooldown === 0,
   };
 }
 

@@ -133,3 +133,71 @@ test("getTopUsersGuild retorna ranking por balance", async () => {
   assert.equal(top[1].userID, "u3");
   assert.equal(top[1].amount, 15);
 });
+
+test("rechaza identificadores vacios y montos no finitos", async () => {
+  await assert.rejects(
+    () => economy.createGuild("   "),
+    /GuildID is required/
+  );
+
+  await economy.createGuild("validation-guild");
+  await economy.createUserGuild("validation-user", "validation-guild", { balance: 10 });
+
+  await assert.rejects(
+    () => economy.addMoneyUserGuild("validation-user", "validation-guild", Infinity),
+    /Amount must be a number/
+  );
+
+  await assert.rejects(
+    () => economy.removeMoneyUserGuild("validation-user", "validation-guild", NaN),
+    /Amount must be a number/
+  );
+});
+
+test("updateUser rechaza valores negativos y no numericos", async () => {
+  await economy.createGuild("validation-guild-2");
+  await economy.createUserGuild("validation-user-2", "validation-guild-2", { balance: 10, bank: 5 });
+
+  await assert.rejects(
+    () => economy.updateUser("validation-user-2", "validation-guild-2", { balance: -1 }),
+    /Balance cannot be negative/
+  );
+
+  await assert.rejects(
+    () => economy.updateUser("validation-user-2", "validation-guild-2", { bank: "many" }),
+    /Bank must be a number/
+  );
+});
+
+test("cooldown con duracion cero siempre esta disponible", async () => {
+  await economy.createGuild("guild-zero-cooldown");
+  await economy.createUserGuild("user-zero-cooldown", "guild-zero-cooldown");
+
+  const claimed = await economy.claimCooldownUserGuild(
+    "user-zero-cooldown",
+    "guild-zero-cooldown",
+    "daily",
+    500
+  );
+
+  assert.equal(claimed.claimed, true);
+  assert.equal(claimed.remainingMs, 0);
+  assert.equal(claimed.isReady, true);
+});
+
+test("migrateLegacyJson rechaza datos legacy invalidos", async () => {
+  const invalidPath = path.join(tmpDir, "invalid-economy.json");
+  await fs.writeFile(invalidPath, JSON.stringify({ "": { users: {} } }), "utf8");
+
+  await assert.rejects(
+    () => economy.migrateLegacyJson(invalidPath),
+    /Legacy guild ID/
+  );
+
+  await fs.writeFile(invalidPath, JSON.stringify({ guild: null }), "utf8");
+
+  await assert.rejects(
+    () => economy.migrateLegacyJson(invalidPath),
+    /Legacy guild guild must be a JSON object/
+  );
+});
